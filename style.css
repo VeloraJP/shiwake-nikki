@@ -29,17 +29,17 @@
   --notice-line: #fde68a;
   --err: #dc2626;
   --ok: #059669;
-  --radius: 8px;
-  --radius-in: 6px;
-  --main-pad: 18px;
-  --in-pad: 8px 10px;
+  --radius: 4px;
+  --radius-in: 3px;
+  --main-pad: 14px;
+  --in-pad: 7px 9px;
 }
 * { box-sizing: border-box; }
 body {
   font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic", Meiryo, sans-serif;
   margin: 0 auto;
   max-width: 960px;
-  padding: 14px;
+  padding: 10px;
   color: var(--ink);
   background: var(--bg);
   font-size: 15px;
@@ -50,8 +50,7 @@ header {
   display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
   background: var(--hd-bg); color: var(--hd-ink);
   border-radius: var(--radius);
-  padding: 12px 16px;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.18);
+  padding: 10px 14px;
 }
 header h1 { font-size: 19px; margin: 0; font-weight: 800; letter-spacing: 0.08em; color: var(--hd-ink); }
 .company-switch { margin-left: auto; display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--hd-ink); }
@@ -61,22 +60,22 @@ header h1 { font-size: 19px; margin: 0; font-weight: 800; letter-spacing: 0.08em
   background: var(--hd-sel-bg); color: var(--hd-sel-ink); border: 1px solid var(--hd-sel-line);
 }
 header .muted { color: var(--hd-sub); }
-nav#tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
+nav#tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
 .tab-btn {
   border: 1px solid var(--line); background: var(--card); color: var(--sub);
-  padding: 8px 16px; cursor: pointer; font-size: 14px; font-weight: 700; border-radius: var(--radius-in);
+  padding: 7px 14px; cursor: pointer; font-size: 14px; font-weight: 700; border-radius: var(--radius-in);
   transition: background 0.15s, color 0.15s, border-color 0.15s;
 }
 .tab-btn:hover { border-color: var(--accent); color: var(--accent); }
 .tab-btn.active { background: var(--accent); border-color: transparent; color: var(--accent-ink); -webkit-text-fill-color: var(--accent-ink); }
 main {
   background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
-  padding: var(--main-pad); box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+  padding: var(--main-pad);
 }
-h2 { font-size: 16px; font-weight: 800; border-bottom: 2px solid var(--line); padding-bottom: 6px; margin-top: 26px; }
-fieldset { border: 1px solid var(--line); border-radius: var(--radius-in); margin: 12px 0; background: var(--fs-bg); padding: 12px 14px; }
-legend { padding: 2px 10px; color: var(--accent-ink); -webkit-text-fill-color: var(--accent-ink); background: var(--accent); border-radius: 4px; font-size: 12px; font-weight: 700; }
-.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 8px 0; }
+h2 { font-size: 16px; font-weight: 800; border-bottom: 2px solid var(--line); padding-bottom: 5px; margin-top: 20px; }
+fieldset { border: 1px solid var(--line); border-radius: var(--radius-in); margin: 10px 0; background: var(--fs-bg); padding: 10px 12px; }
+legend { padding: 2px 10px; color: var(--accent-ink); -webkit-text-fill-color: var(--accent-ink); background: var(--accent); border-radius: 2px; font-size: 12px; font-weight: 700; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin: 6px 0; }
 /* Grid items default to min-width:auto and refuse to shrink below a wide
    control's intrinsic width, which pushed fields out of the card.
    Allow items and controls to shrink to the track width. */
@@ -92,13 +91,13 @@ input.invalid { border-color: var(--err); box-shadow: 0 0 0 3px color-mix(in srg
 input[readonly] { background: var(--ro-bg); color: var(--sub); }
 .account-select { display: block; font-weight: 600; }
 button {
-  font-size: 15px; font-weight: 700; padding: 10px 18px;
+  font-size: 15px; font-weight: 700; padding: 8px 14px;
   border: 1px solid var(--line); border-radius: var(--radius-in); background: var(--card);
   color: var(--ink); -webkit-text-fill-color: var(--ink); cursor: pointer;
   transition: background 0.15s, border-color 0.15s;
 }
 button:hover { border-color: var(--sub); }
-.btn-row { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0; align-items: end; }
+.btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; align-items: end; }
 #save-new { background: var(--accent); border-color: transparent; color: var(--accent-ink); -webkit-text-fill-color: var(--accent-ink); }
 #save-new:hover { filter: brightness(1.08); }
 #save-continue { border: 2px solid var(--accent); color: var(--accent); -webkit-text-fill-color: var(--accent); background: var(--card); }
@@ -107,18 +106,19 @@ button:hover { border-color: var(--sub); }
 .msg { color: var(--err); min-height: 1.2em; white-space: pre-wrap; font-size: 14px; }
 .msg.ok { color: var(--ok); }
 .muted { color: var(--sub); font-size: 13px; }
-.notice { background: var(--notice-bg); border: 1px solid var(--notice-line); border-radius: var(--radius-in); padding: 10px 12px; }
+.notice { background: var(--notice-bg); border: 1px solid var(--notice-line); border-radius: var(--radius-in); padding: 8px 10px; }
 .check { flex-direction: row; align-items: center; gap: 8px; font-size: 14px; color: var(--ink); font-weight: 400; }
 .check input { width: auto; }
 .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius-in); }
 table { border-collapse: collapse; width: 100%; font-size: 13px; }
-th, td { border-bottom: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: middle; }
+th, td { border-bottom: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: middle; }
 th { background: var(--th-bg); color: var(--ink); font-weight: 700; }
 tr:last-child td { border-bottom: none; }
-td.num, th.num { text-align: right; }
-td input, td select { font-size: 13px; padding: 6px 8px; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+#e-amount { font-variant-numeric: tabular-nums; }
+td input, td select { font-size: 13px; padding: 5px 7px; font-variant-numeric: tabular-nums; }
 .badge {
-  display: inline-block; border: 1px solid var(--badge-line); border-radius: 999px;
+  display: inline-block; border: 1px solid var(--badge-line); border-radius: 3px;
   font-size: 11px; font-weight: 700; padding: 1px 8px; margin-right: 4px;
   background: var(--badge-bg); color: var(--badge-ink);
 }
@@ -168,22 +168,22 @@ footer { margin-top: 12px; }
     --notice-line: #6b5518;
     --err: #f87171;
     --ok: #34d399;
-    --radius: 14px;
-    --radius-in: 10px;
-    --main-pad: 16px;
-    --in-pad: 11px 12px;
+    --radius: 8px;
+    --radius-in: 6px;
+    --main-pad: 12px;
+    --in-pad: 10px 11px;
   }
-  body { padding: 10px; }
+  body { padding: 8px; }
   /* Date fields are plain text inputs (native date widgets proved
      unreliable across browsers); keep a comfortable tap height. */
   .date-input { min-height: 44px; }
   .btn-row button { flex: 1 1 100%; }
-  header { padding: 14px 16px; }
+  header { padding: 12px 14px; }
   .company-switch { margin-left: 0; }
   .company-switch select { min-width: 120px; }
   header .muted { white-space: nowrap; font-size: 11px; }
-  .tab-btn { border-radius: 999px; }
-  legend { border-radius: 999px; }
+  .tab-btn { border-radius: var(--radius-in); }
+  legend { border-radius: 2px; }
 }
 
 /* Trial balance (v18) */

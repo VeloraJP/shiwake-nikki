@@ -7,8 +7,8 @@ import {
   buildTransferData, shorokuBalance, shorokuSuggestion,
   tokenizeSearch, matchesSearch, journalFlags, verifyGenerated, trialBalance,
   invoiceDeductionRate,
-} from './exporters.js?v=26';
-import { encodeSJIS } from './sjis.js?v=26';
+} from './exporters.js?v=27';
+import { encodeSJIS } from './sjis.js?v=27';
 
 const STORAGE_KEY = 'journalToolStateV1';
 const FORMAT_LABELS = { transfer: '転送', freee: 'freee', epson: 'エプソン', jdl: 'JDL', yayoi: '弥生', mf: 'MF', pca: 'PCA', obc: '勘定奉行' };
@@ -492,10 +492,10 @@ function updateInvoiceUi() {
   const d = normalizeDate($('e-date').value);
   const r = d ? invoiceDeductionRate(d) : null;
   $('e-invoice-note').textContent = r === null
-    ? '2023年10月1日より前の日付では、経過措置の対象になりません'
+    ? '2023年10月1日より前の日付は経過措置の対象外です'
     : r === 0
-      ? 'この日付では「控除なし」として出力されます'
-      : `この日付では${r}%控除として出力されます`;
+      ? 'この日付では「控除なし」で出力されます'
+      : `この日付では${r}%控除で出力されます`;
 }
 $('entry-form').addEventListener('change', updateInvoiceUi);
 $('e-date').addEventListener('input', updateInvoiceUi);
@@ -523,8 +523,8 @@ function readEntryForm() {
   const errors = [];
   if (data.date === null) errors.push('日付の形式が正しくありません（例: 2026-04-01）');
   else if (!data.date) errors.push('日付を入力してください');
-  if (!debit) errors.push('借方科目はマスタにある科目名と一致させてください');
-  if (!credit) errors.push('貸方科目はマスタにある科目名と一致させてください');
+  if (!debit) errors.push('借方科目はマスタにある科目名で入力してください');
+  if (!credit) errors.push('貸方科目はマスタにある科目名で入力してください');
   if (!data.debitTaxId || !data.creditTaxId) errors.push('税区分を選択してください');
   if (!Number.isInteger(amount) || amount <= 0) errors.push('金額は正の整数で入力してください');
   return { data, errors };
@@ -635,10 +635,10 @@ $('copy-prev').addEventListener('click', () => {
 $('tpl-save').addEventListener('click', () => {
   const c = company(); if (!c) return;
   const name = $('tpl-name').value.trim();
-  if (!name) { $('entry-msg').textContent = 'テンプレート名を入力してください'; return; }
+  if (!name) { $('entry-msg').textContent = 'テンプレート名が未入力です'; return; }
   const { data, errors } = readEntryForm();
   if (!data.debitAccountId || !data.creditAccountId || errors.some((e) => e.includes('科目'))) {
-    $('entry-msg').textContent = '借方・貸方科目を正しく入力してからテンプレート保存してください';
+    $('entry-msg').textContent = '科目を正しく入力してからテンプレートを保存してください';
     return;
   }
   c.templates.push({
@@ -703,7 +703,7 @@ function renderList() {
   const flagInfo = $('flag-info');
   if (flagInfo) {
     flagInfo.textContent = flags.size
-      ? `要確認・確認推奨の仕訳が ${flags.size} 件あります（バッジが目印です）。上の「絞り込み」で「要確認のみ」を選ぶと、それだけを表示できます。`
+      ? `要確認・確認推奨の仕訳が ${flags.size} 件あります。「絞り込み」で「要確認のみ」を選ぶと絞り込めます。`
       : '要確認・確認推奨の仕訳はありません。';
   }
   for (const j of rows) {
@@ -926,7 +926,7 @@ function renderOpening() {
     body.appendChild(tr);
   }
   const diff = $('ob-diff');
-  if (!totalDebit && !totalCredit) diff.textContent = '期首残高はまだ入力されていません。';
+  if (!totalDebit && !totalCredit) diff.textContent = '期首残高は未入力です。';
   else if (totalDebit === totalCredit) diff.textContent = `期首残高の合計：借方 ${totalDebit.toLocaleString()} ／ 貸方 ${totalCredit.toLocaleString()}（一致しています）`;
   else diff.textContent = `注意：期首残高の借方合計 ${totalDebit.toLocaleString()} と貸方合計 ${totalCredit.toLocaleString()} が一致していません（差額 ${Math.abs(totalDebit - totalCredit).toLocaleString()}）。`;
 }
@@ -944,7 +944,7 @@ $('tb-carry').addEventListener('click', () => {
   const start = addDays(c.periodEnd, 1);
   const end = addDays(addYears(start, 1), -1);
   if (state.companies.some((x) => x.name === c.name && x.periodStart === start && x.periodEnd === end)) {
-    msg.textContent = `次期（${start} 〜 ${end}）の会社データは既にあります。二重に作らないため、繰越を中止しました。`;
+    msg.textContent = `次期（${start} 〜 ${end}）の会社データは既にあります。繰越を中止しました。`;
     return;
   }
   const opening = {};
@@ -968,7 +968,7 @@ $('tb-carry').addEventListener('click', () => {
       profitNote = `「繰越利益剰余金」という科目がないため、当期の損益 ${tb.profit.toLocaleString()} 円は繰り越しませんでした。`;
     }
   }
-  if (!confirm(`「${c.name}」の期末残高を翌期（${start} 〜 ${end}）へ繰り越します。次期の会社データを新規に作成し、そちらに切り替えます。${profitNote}よろしいですか？`)) return;
+  if (!confirm(`「${c.name}」の期末残高を翌期（${start} 〜 ${end}）へ繰り越して、次期の会社データを作成します。${profitNote}よろしいですか？`)) return;
   const clone = (v, fb) => JSON.parse(JSON.stringify(v ?? fb));
   const nc = newCompany(c.name, start, end);
   nc.accountOverrides = clone(c.accountOverrides, {});
@@ -1026,9 +1026,9 @@ function collectWarnings(format, entries) {
     for (const e of entries) {
       for (const side of ['debit', 'credit']) {
         const acc = e[side + 'Account'], tax = e[side + 'Tax'];
-        if (!acc.epsonCode) warnings.push(`エプソン: 科目「${acc.name}」のエプソン用コードが未設定です`);
-        if (!tax.epsonKazei) warnings.push(`エプソン: 税区分「${tax.name}」の課税区分コードが未設定です`);
-        if (tax.epsonTax && isEpsonNoRateTax(tax)) warnings.push(`エプソン: 税区分「${tax.name}」は対象外・非課税のため、税率を空欄で出力します`);
+        if (!acc.epsonCode) warnings.push(`エプソン: 科目「${acc.name}」のエプソン用コードが未設定`);
+        if (!tax.epsonKazei) warnings.push(`エプソン: 税区分「${tax.name}」の課税区分コードが未設定`);
+        if (tax.epsonTax && isEpsonNoRateTax(tax)) warnings.push(`エプソン: 税区分「${tax.name}」は対象外・非課税のため税率を空欄で出力`);
       }
     }
   }
@@ -1036,11 +1036,11 @@ function collectWarnings(format, entries) {
     for (const e of entries) {
       for (const side of ['debit', 'credit']) {
         const acc = e[side + 'Account'];
-        if (!acc.jdlCode) warnings.push(`JDL: 科目「${acc.name}」のJDL用コードが未設定です`);
+        if (!acc.jdlCode) warnings.push(`JDL: 科目「${acc.name}」のJDL用コードが未設定`);
       }
       const adopted = pickJdlTax(e).tax;
-      if (!adopted.jdlKaku) warnings.push(`JDL: 税区分「${adopted.name}」の課区が未設定です`);
-      else if (adopted.name !== '対象外' && !adopted.jdlTax) warnings.push(`JDL: 税区分「${adopted.name}」の税区が未設定です`);
+      if (!adopted.jdlKaku) warnings.push(`JDL: 税区分「${adopted.name}」の課区が未設定`);
+      else if (adopted.name !== '対象外' && !adopted.jdlTax) warnings.push(`JDL: 税区分「${adopted.name}」の税区が未設定`);
     }
     warnings.push(...collectJdlWarnings(entries));
   }
@@ -1048,10 +1048,10 @@ function collectWarnings(format, entries) {
     for (const e of entries) {
       for (const side of ['debit', 'credit']) {
         const acc = e[side + 'Account'], tax = e[side + 'Tax'];
-        if (!tax.freeeName) warnings.push(`freee: 税区分「${tax.name}」のfreee税区分名が未設定です`);
-        if (acc.name && acc.name.length > 30) warnings.push(`freee: 科目「${acc.name}」の名称が30文字を超えています`);
+        if (!tax.freeeName) warnings.push(`freee: 税区分「${tax.name}」のfreee税区分名が未設定`);
+        if (acc.name && acc.name.length > 30) warnings.push(`freee: 科目「${acc.name}」の名称が30文字超`);
       }
-      if (e.summary && e.summary.length > 1024) warnings.push(`freee: 伝票${e.voucherNo}の摘要が1,024文字を超えています`);
+      if (e.summary && e.summary.length > 1024) warnings.push(`freee: 伝票${e.voucherNo}の摘要が1,024文字超`);
     }
   }
   if (format === 'yayoi') {
