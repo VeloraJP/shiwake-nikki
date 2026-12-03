@@ -484,7 +484,7 @@ with sync_playwright() as p:
     pg.click("button[data-tab='entry']")
     pg.wait_for_timeout(200)
     names_a = entry_account_names(pg)
-    check("N1 company A sees all 62 default accounts incl. 建物", len(names_a) == 62 and "建物" in names_a, f"count={len(names_a)}")
+    check("N1 company A sees all 73 default accounts incl. 建物", len(names_a) == 73 and "建物" in names_a, f"count={len(names_a)}")
 
     pg.click("button[data-tab='masters']")
     pg.wait_for_timeout(200)
@@ -511,7 +511,7 @@ with sync_playwright() as p:
     pg.click("button[data-tab='entry']")
     pg.wait_for_timeout(200)
     names_b = entry_account_names(pg)
-    check("N1b new company B also sees the 62 defaults", len(names_b) == 62 and "建物" in names_b, f"count={len(names_b)}")
+    check("N1b new company B also sees the 73 defaults", len(names_b) == 73 and "建物" in names_b, f"count={len(names_b)}")
     check("N2 account added in A does not leak into B", "独自科目N" not in names_b)
     pg.click("button[data-tab='masters']")
     pg.wait_for_timeout(200)
@@ -550,8 +550,8 @@ with sync_playwright() as p:
     pg2.wait_for_timeout(200)
     acc_rows = pg2.locator("#account-table tbody tr").count()
     tax_rows = pg2.locator("#tax-table tbody tr").count()
-    check("N4 legacy company gains current defaults (72+1 accounts, 7+10 taxes)",
-          acc_rows == 73 and tax_rows == 17, f"acc={acc_rows} tax={tax_rows}")
+    check("N4 legacy company gains current defaults (89+1 accounts, 7+10 taxes)",
+          acc_rows == 90 and tax_rows == 17, f"acc={acc_rows} tax={tax_rows}")
     check("N4b legacy differences survive （現金 jdlCode=999, 独自科目X)",
           master_code(pg2, "現金", "jdlCode") == "999" and master_code(pg2, "独自科目X", "name") is not None)
     stored = pg2.evaluate("() => JSON.parse(localStorage.getItem('journalToolStateV1'))")
@@ -562,7 +562,7 @@ with sync_playwright() as p:
     ctx2.close()
 
     # --- P. v16: search tokens, review flags, marker, verification note ---
-    check("P0 version label shows v28", "v28" in pg.locator("header").inner_text())
+    check("P0 version label shows Ver 0.29.0", "Ver 0.29.0" in pg.locator("header").inner_text())
 
     pg.click("button[data-tab='entry']")
     pg.wait_for_timeout(200)
@@ -735,14 +735,15 @@ with sync_playwright() as p:
     pg.click("button[data-tab='trial']")
     pg.wait_for_timeout(250)
     tb3 = tb_rows()
-    check("R1 seeded total rows sum their members in place",
+    check("R1 seeded total rows sum their members in place (PL totals are per section since v29)",
           tb3.get("流動資産合計") == ["", "10000", "3500", "6500"]
-          and tb3.get("収益合計") == ["", "500", "10000", "9500"]
-          and tb3.get("費用合計") == ["", "3000", "", "3000"], str(tb3))
+          and tb3.get("売上高合計") == ["", "500", "10000", "9500"]
+          and tb3.get("販売費及び一般管理費合計") == ["", "3000", "", "3000"]
+          and "収益合計" not in tb3 and "費用合計" not in tb3, str(tb3))
     band_texts = [pg.locator("#tb-body-bs tr.tb-band td, #tb-body-pl tr.tb-band td").nth(i).inner_text()
                   for i in range(pg.locator("#tb-body-bs tr.tb-band td, #tb-body-pl tr.tb-band td").count())]
-    check("R1b category bands are shown on the paper",
-          band_texts == ["資産", "収益", "費用"], str(band_texts))
+    check("R1b bands are shown on the paper (BS by category, PL by section)",
+          band_texts == ["資産", "売上高", "販売費及び一般管理費"], str(band_texts))
 
     pg.click("button[data-tab='masters']")
     pg.wait_for_timeout(250)
@@ -808,6 +809,82 @@ with sync_playwright() as p:
     check("R4 a second carry-forward to an existing period is refused",
           "既にあります" in pg.locator("#tb-msg").inner_text(),
           pg.locator("#tb-msg").inner_text())
+
+    # ---- T. v29: PL side follows the standard income-statement structure ----
+    pg.click("button[data-tab='masters']")
+    pg.wait_for_timeout(250)
+    check("T0 masters: plSection is seeded per section and editable",
+          get_master_value("#account-table", "売上高", "plSection") == "sales"
+          and get_master_value("#account-table", "仕入高", "plSection") == "cogs"
+          and get_master_value("#account-table", "法人税、住民税及び事業税", "plSection") == "tax")
+
+    def new_company(name):
+        pg.click("button[data-tab='settings']")
+        pg.wait_for_timeout(200)
+        pg.fill("#c-name", name)
+        pg.fill("#c-start", "2026-04-01")
+        pg.fill("#c-end", "2027-03-31")
+        pg.click("#c-save")
+        pg.wait_for_timeout(300)
+        pg.click("button[data-tab='entry']")
+        pg.wait_for_timeout(200)
+
+    def add_entry(debit, credit, amount, date, summary):
+        set_entry(debit=debit, credit=credit, amount=amount, date=date, summary=summary)
+        pg.click("#save-new"); pg.wait_for_timeout(150)
+
+    new_company("会社D")
+    add_entry("現金", "売上高", "100000", "2026-04-05", "売上")
+    add_entry("売上値引", "現金", "2000", "2026-04-06", "値引")
+    add_entry("仕入高", "現金", "40000", "2026-04-07", "仕入")
+    add_entry("期首商品棚卸高", "現金", "5000", "2026-04-08", "期首棚卸")
+    add_entry("現金", "期末商品棚卸高", "8000", "2026-04-09", "期末棚卸")
+    add_entry("給料手当", "現金", "30000", "2026-04-10", "給料")
+    add_entry("消耗品費", "現金", "3000", "2026-04-11", "備品")
+    add_entry("現金", "受取利息", "1000", "2026-04-12", "利息")
+    add_entry("現金", "雑収入", "500", "2026-04-13", "雑収入")
+    add_entry("支払利息", "現金", "2000", "2026-04-14", "利息支払")
+    add_entry("現金", "固定資産売却益", "10000", "2026-04-15", "売却益")
+    add_entry("固定資産売却損", "現金", "4000", "2026-04-16", "売却損")
+    add_entry("法人税、住民税及び事業税", "現金", "6000", "2026-04-17", "法人税等")
+    pg.click("button[data-tab='trial']")
+    pg.wait_for_timeout(250)
+    tbD = tb_rows()
+    pl_bands = [pg.locator("#tb-body-pl tr.tb-band td").nth(i).inner_text()
+                for i in range(pg.locator("#tb-body-pl tr.tb-band td").count())]
+    sub_names = [pg.locator("#tb-body-pl tr.tb-subtotal-row td:first-child").nth(i).inner_text()
+                 for i in range(pg.locator("#tb-body-pl tr.tb-subtotal-row").count())]
+    check("T1 PL side shows all eight section bands and the five staged-profit subtotals in order",
+          pl_bands == ["売上高", "売上原価", "販売費及び一般管理費", "営業外収益", "営業外費用", "特別利益", "特別損失", "法人税等"]
+          and sub_names == ["売上総利益", "営業利益", "経常利益", "税引前当期純利益", "当期純利益"],
+          str(pl_bands) + " / " + str(sub_names))
+    check("T2 staged profits match the hand calculation (sales 98,000 - cogs 37,000 = 61,000; - sga 33,000 = 28,000; + nonop 1,500 - 2,000 = 27,500; + special 10,000 - 4,000 = 33,500; - tax 6,000 = 27,500)",
+          tbD.get("売上総利益") == ["", "", "", "61000"]
+          and tbD.get("営業利益") == ["", "", "", "28000"]
+          and tbD.get("経常利益") == ["", "", "", "27500"]
+          and tbD.get("税引前当期純利益") == ["", "", "", "33500"]
+          and tbD.get("当期純利益") == ["", "", "", "27500"], str(tbD))
+    check("T3 every new standard account appears on the sheet, with 期末商品棚卸高 deducting in cogs (△)",
+          all(n in tbD for n in ["期首商品棚卸高", "期末商品棚卸高", "受取利息", "雑収入", "支払利息", "固定資産売却益", "固定資産売却損", "法人税、住民税及び事業税"])
+          and tbD.get("期末商品棚卸高") == ["", "", "8000", "△8000"]
+          and tbD.get("売上高合計") == ["", "2000", "100000", "98000"]
+          and tbD.get("売上原価合計") == ["", "45000", "8000", "37000"], str(tbD))
+    check("T4 net profit on the sheet equals the summary profit (revenue - expense)",
+          pg.locator("#tb-profit").inner_text().replace(",", "") == "27500"
+          and tbD.get("当期純利益") == ["", "", "", pg.locator("#tb-profit").inner_text().replace(",", "")])
+
+    new_company("会社E")
+    add_entry("現金", "売上高", "10000", "2026-04-05", "売上")
+    add_entry("給料手当", "現金", "15000", "2026-04-06", "給料")
+    pg.click("button[data-tab='trial']")
+    pg.wait_for_timeout(250)
+    tbE = tb_rows()
+    pl_text = pg.locator("#tb-body-pl").inner_text()
+    check("T5 loss case: subtotal names stay fixed and the amounts carry △",
+          tbE.get("売上総利益") == ["", "", "", "10000"]
+          and tbE.get("営業利益") == ["", "", "", "△5000"]
+          and tbE.get("当期純利益") == ["", "", "", "△5000"]
+          and "営業損失" not in pl_text and "当期純損失" not in pl_text, str(tbE))
 
     # ---- S. Smartphone width: the whole A4 sheet fits, scaled down ----
     sp = b.new_page(viewport={"width": 390, "height": 844})

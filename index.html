@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="color-scheme" content="light">
 <title>汎用仕訳日記帳</title>
-<link rel="stylesheet" href="style.css?v=28">
+<link rel="stylesheet" href="style.css?v=0.29.0">
 </head>
 <body>
 <header>
-  <h1>仕訳日記帳 <span class="version">v28</span></h1>
+  <h1>仕訳日記帳 <span class="version">Ver 0.29.0</span></h1>
   <div class="company-switch">
     <label for="company-select">会社</label>
     <select id="company-select"></select>
@@ -282,7 +282,7 @@
     <div class="table-wrap">
       <table id="account-table">
         <thead>
-          <tr><th>科目名</th><th>エプソン用コード</th><th>JDL用コード</th><th>PCA用コード</th><th>勘定奉行用コード</th><th>初期税区分</th><th>区分</th><th>種別</th><th>合計先</th><th></th></tr>
+          <tr><th>科目名</th><th>エプソン用コード</th><th>JDL用コード</th><th>PCA用コード</th><th>勘定奉行用コード</th><th>初期税区分</th><th>区分</th><th>PL区分</th><th>種別</th><th>合計先</th><th></th></tr>
         </thead>
         <tbody></tbody>
       </table>
@@ -295,6 +295,17 @@
         <option value="equity">純資産</option>
         <option value="revenue">収益</option>
         <option value="expense">費用</option>
+      </select></label>
+      <label>PL区分 <select id="acc-new-plsection">
+        <option value="">―</option>
+        <option value="sales">売上高</option>
+        <option value="cogs">売上原価</option>
+        <option value="sga">販売費及び一般管理費</option>
+        <option value="nonop-rev">営業外収益</option>
+        <option value="nonop-exp">営業外費用</option>
+        <option value="special-gain">特別利益</option>
+        <option value="special-loss">特別損失</option>
+        <option value="tax">法人税等</option>
       </select></label>
       <label>種別 <select id="acc-new-kind">
         <option value="normal">通常科目</option>
@@ -352,6 +363,6 @@
 
 <footer class="muted">データはこの端末の中（localStorage）にだけ保存されます。サーバーには送信されません。</footer>
 
-<script type="module" src="app.js?v=28"></script>
+<script type="module" src="app.js?v=0.29.0"></script>
 </body>
 </html>

@@ -7,8 +7,8 @@ import {
   buildTransferData, shorokuBalance, shorokuSuggestion,
   tokenizeSearch, matchesSearch, journalFlags, verifyGenerated, trialBalance,
   invoiceDeductionRate,
-} from './exporters.js?v=28';
-import { encodeSJIS } from './sjis.js?v=28';
+} from './exporters.js?v=0.29.0';
+import { encodeSJIS } from './sjis.js?v=0.29.0';
 
 const STORAGE_KEY = 'journalToolStateV1';
 const FORMAT_LABELS = { transfer: '転送', freee: 'freee', epson: 'エプソン', jdl: 'JDL', yayoi: '弥生', mf: 'MF', pca: 'PCA', obc: '勘定奉行' };
@@ -63,6 +63,7 @@ function defaultTaxes() {
 
 function defaultAccounts() {
   const X = 'tax-excluded', S = 'tax-sales10', P = 'tax-purchase10';
+  const SE = 'tax-sales-exempt', PE = 'tax-purchase-exempt';
   // Rows: [id, name, defaultTaxId]. Display order follows the
   // balance-sheet / income-statement classification.
   // The original 28 accounts keep their positional ids (acc1..acc28) so that
@@ -139,33 +140,58 @@ function defaultAccounts() {
     ['acc-earnings-reserve', '利益準備金', X, 'equity', 'normal', 'tot-equity'],
     ['acc26', '繰越利益剰余金', X, 'equity', 'normal', 'tot-equity'],
     ['tot-equity', '純資産合計', X, 'equity', 'total', ''],
-    // 収益
-    ['acc5', '売上高', S, 'revenue', 'normal', 'tot-revenue'],
-    ['acc27', '売上値引', S, 'revenue', 'normal', 'tot-revenue'],
-    ['tot-revenue', '収益合計', S, 'revenue', 'total', ''],
-    // 費用
-    ['acc6', '仕入高', P, 'expense', 'normal', 'tot-expenses'],
-    ['acc7', '消耗品費', P, 'expense', 'normal', 'tot-expenses'],
-    ['acc8', '旅費交通費', P, 'expense', 'normal', 'tot-expenses'],
-    ['acc9', '通信費', P, 'expense', 'normal', 'tot-expenses'],
-    ['acc10', '水道光熱費', P, 'expense', 'normal', 'tot-expenses'],
-    ['acc11', '地代家賃', P, 'expense', 'normal', 'tot-expenses'],
-    ['acc12', '支払手数料', P, 'expense', 'normal', 'tot-expenses'],
-    ['acc13', '雑費', P, 'expense', 'normal', 'tot-expenses'],
-    ['acc14', '租税公課', X, 'expense', 'normal', 'tot-expenses'],
-    ['acc15', '会議費', P, 'expense', 'normal', 'tot-expenses'],
-    ['acc16', '交際費', P, 'expense', 'normal', 'tot-expenses'],
-    ['acc17', '広告宣伝費', P, 'expense', 'normal', 'tot-expenses'],
-    ['acc18', '給料手当', X, 'expense', 'normal', 'tot-expenses'],
-    ['acc19', '法定福利費', X, 'expense', 'normal', 'tot-expenses'],
-    ['acc20', '減価償却費', X, 'expense', 'normal', 'tot-expenses'],
-    ['tot-expenses', '費用合計', X, 'expense', 'total', ''],
+    // 損益計算書（v29: 標準の区分構造。行の7番目の要素が plSection で、
+    // PL科目だけが持つ。区分ごとの合計科目にぶら下げる）
+    // 売上高
+    ['acc5', '売上高', S, 'revenue', 'normal', 'tot-sales', 'sales'],
+    ['acc27', '売上値引', S, 'revenue', 'normal', 'tot-sales', 'sales'],
+    ['tot-sales', '売上高合計', S, 'revenue', 'total', '', 'sales'],
+    // 売上原価
+    ['acc6', '仕入高', P, 'expense', 'normal', 'tot-cogs', 'cogs'],
+    ['acc-opening-inventory', '期首商品棚卸高', X, 'expense', 'normal', 'tot-cogs', 'cogs'],
+    ['acc-closing-inventory', '期末商品棚卸高', X, 'expense', 'normal', 'tot-cogs', 'cogs'],
+    ['tot-cogs', '売上原価合計', X, 'expense', 'total', '', 'cogs'],
+    // 販売費及び一般管理費
+    ['acc18', '給料手当', X, 'expense', 'normal', 'tot-sga', 'sga'],
+    ['acc19', '法定福利費', X, 'expense', 'normal', 'tot-sga', 'sga'],
+    ['acc8', '旅費交通費', P, 'expense', 'normal', 'tot-sga', 'sga'],
+    ['acc9', '通信費', P, 'expense', 'normal', 'tot-sga', 'sga'],
+    ['acc10', '水道光熱費', P, 'expense', 'normal', 'tot-sga', 'sga'],
+    ['acc11', '地代家賃', P, 'expense', 'normal', 'tot-sga', 'sga'],
+    ['acc12', '支払手数料', P, 'expense', 'normal', 'tot-sga', 'sga'],
+    ['acc15', '会議費', P, 'expense', 'normal', 'tot-sga', 'sga'],
+    ['acc16', '交際費', P, 'expense', 'normal', 'tot-sga', 'sga'],
+    ['acc17', '広告宣伝費', P, 'expense', 'normal', 'tot-sga', 'sga'],
+    ['acc7', '消耗品費', P, 'expense', 'normal', 'tot-sga', 'sga'],
+    ['acc20', '減価償却費', X, 'expense', 'normal', 'tot-sga', 'sga'],
+    ['acc14', '租税公課', X, 'expense', 'normal', 'tot-sga', 'sga'],
+    ['acc13', '雑費', P, 'expense', 'normal', 'tot-sga', 'sga'],
+    ['tot-sga', '販売費及び一般管理費合計', X, 'expense', 'total', '', 'sga'],
+    // 営業外収益（SE = 非課税売上）
+    ['acc-interest-received', '受取利息', SE, 'revenue', 'normal', 'tot-nonop-rev', 'nonop-rev'],
+    ['acc-dividends-received', '受取配当金', SE, 'revenue', 'normal', 'tot-nonop-rev', 'nonop-rev'],
+    ['acc-misc-income', '雑収入', S, 'revenue', 'normal', 'tot-nonop-rev', 'nonop-rev'],
+    ['tot-nonop-rev', '営業外収益合計', S, 'revenue', 'total', '', 'nonop-rev'],
+    // 営業外費用（PE = 非課税仕入）
+    ['acc-interest-paid', '支払利息', PE, 'expense', 'normal', 'tot-nonop-exp', 'nonop-exp'],
+    ['acc-misc-loss', '雑損失', P, 'expense', 'normal', 'tot-nonop-exp', 'nonop-exp'],
+    ['tot-nonop-exp', '営業外費用合計', X, 'expense', 'total', '', 'nonop-exp'],
+    // 特別利益
+    ['acc-gain-sale-assets', '固定資産売却益', S, 'revenue', 'normal', 'tot-special-gain', 'special-gain'],
+    ['tot-special-gain', '特別利益合計', S, 'revenue', 'total', '', 'special-gain'],
+    // 特別損失
+    ['acc-loss-sale-assets', '固定資産売却損', X, 'expense', 'normal', 'tot-special-loss', 'special-loss'],
+    ['acc-loss-disposal-assets', '固定資産除却損', X, 'expense', 'normal', 'tot-special-loss', 'special-loss'],
+    ['tot-special-loss', '特別損失合計', X, 'expense', 'total', '', 'special-loss'],
+    // 法人税等
+    ['acc-corporate-taxes', '法人税、住民税及び事業税', X, 'expense', 'normal', 'tot-tax', 'tax'],
+    ['tot-tax', '法人税等合計', X, 'expense', 'total', '', 'tax'],
     // 振替用
     ['acc28', '諸口', X, 'asset', 'normal', ''],
   ];
-  return rows.map(([id, name, defaultTaxId, category, kind, totalParentId]) => ({
+  return rows.map(([id, name, defaultTaxId, category, kind, totalParentId, plSection]) => ({
     id, name, epsonCode: '', jdlCode: '', defaultTaxId, pcaCode: '', obcCode: '', category,
-    kind: kind || 'normal', totalParentId: totalParentId || '',
+    kind: kind || 'normal', totalParentId: totalParentId || '', plSection: plSection || '',
   }));
 }
 
@@ -189,7 +215,7 @@ function newCompany(name, periodStart, periodEnd) {
 // deleted in that company. effAccounts()/effTaxes() materialize the list.
 const DEFAULT_ACCOUNTS = defaultAccounts();
 const DEFAULT_TAXES = defaultTaxes();
-const ACCOUNT_FIELDS = ['name', 'epsonCode', 'jdlCode', 'defaultTaxId', 'pcaCode', 'obcCode', 'category', 'kind', 'totalParentId'];
+const ACCOUNT_FIELDS = ['name', 'epsonCode', 'jdlCode', 'defaultTaxId', 'pcaCode', 'obcCode', 'category', 'kind', 'totalParentId', 'plSection'];
 const TAX_FIELDS = ['name', 'freeeName', 'epsonKazei', 'epsonTax', 'jdlKaku', 'jdlTax', 'yayoiName', 'mfName', 'pcaCode', 'pcaName', 'obcCode'];
 
 function effList(defaults, overrides, additions, deleted) {
@@ -776,6 +802,29 @@ function renderTrial() {
   const cells = (r) => `<td></td><td class="num">${bal(r.openingBalance)}</td><td class="num">${num(r.debit)}</td><td class="num">${num(r.credit)}</td><td class="num">${closingBal(r)}</td>`;
   // A4 landscape sheet: balance sheet on the left half, profit &
   // loss on the right half.
+  const makeBand = (label) => {
+    const band = document.createElement('tr');
+    band.className = 'tb-band';
+    const td = document.createElement('td');
+    td.colSpan = 5;
+    td.textContent = label;
+    band.appendChild(td);
+    return band;
+  };
+  const makeRow = (r, alt) => {
+    const tr = document.createElement('tr');
+    if (r.isTotal) tr.className = 'tb-total-row';
+    else if (alt) tr.className = 'tb-row-alt';
+    tr.innerHTML = cells(r);
+    tr.children[0].textContent = r.name;
+    return tr;
+  };
+  const writeFoot = (foot, normals) => {
+    const sum = (f) => normals.reduce((t, r) => t + r[f], 0);
+    foot.innerHTML = normals.length
+      ? `<tr><td>合計</td><td class="num">${bal(sum('openingBalance'))}</td><td class="num">${num(sum('debit'))}</td><td class="num">${num(sum('credit'))}</td><td class="num">${bal(sum('closingBalance'))}</td></tr>`
+      : '';
+  };
   const renderSide = (tbody, foot, rows, normals) => {
     tbody.innerHTML = '';
     let lastCategory = null;
@@ -784,31 +833,62 @@ function renderTrial() {
       const cat = r.category || '';
       if (cat && cat !== lastCategory) {
         lastCategory = cat;
-        const band = document.createElement('tr');
-        band.className = 'tb-band';
-        const td = document.createElement('td');
-        td.colSpan = 5;
-        td.textContent = CATEGORY_LABELS[cat] || cat;
-        band.appendChild(td);
-        tbody.appendChild(band);
+        tbody.appendChild(makeBand(CATEGORY_LABELS[cat] || cat));
       }
-      const tr = document.createElement('tr');
-      if (r.isTotal) tr.className = 'tb-total-row';
-      else if (detailCount++ % 2 === 1) tr.className = 'tb-row-alt';
-      tr.innerHTML = cells(r);
-      tr.children[0].textContent = r.name;
-      tbody.appendChild(tr);
+      tbody.appendChild(makeRow(r, !r.isTotal && detailCount++ % 2 === 1));
     }
-    const sum = (f) => normals.reduce((t, r) => t + r[f], 0);
-    foot.innerHTML = normals.length
-      ? `<tr><td>合計</td><td class="num">${bal(sum('openingBalance'))}</td><td class="num">${num(sum('debit'))}</td><td class="num">${num(sum('credit'))}</td><td class="num">${bal(sum('closingBalance'))}</td></tr>`
-      : '';
+    writeFoot(foot, normals);
   };
   const isBs = (r) => ['asset', 'liability', 'equity'].includes(r.category);
   renderSide($('tb-body-bs'), $('tb-foot-bs'),
     tb.displayRows.filter(isBs), tb.rows.filter(isBs));
-  renderSide($('tb-body-pl'), $('tb-foot-pl'),
-    tb.displayRows.filter((r) => !isBs(r)), tb.rows.filter((r) => !isBs(r)));
+
+  // PL side (v29): the standard income-statement structure. Rows are
+  // grouped by P/L section in statement order, and the staged-profit
+  // subtotal rows （売上総利益 … 当期純利益） sit between the
+  // sections. A section's amount is the sum of its member accounts'
+  // closing balances as displayed (v28 signs), so contra accounts
+  // such as 売上値引 and 期末商品棚卸高 deduct naturally. Subtotal
+  // names are fixed; a negative subtotal is shown with △.
+  const accById = new Map(effAccounts(c).map((a) => [a.id, a]));
+  const sectionOf = (r) => effPlSection(accById.get(r.id) || r);
+  const dispClosing = (r) => (CREDIT_SIDE.includes(r.category) ? -r.closingBalance : r.closingBalance);
+  const plRows = tb.rows.filter((r) => !isBs(r));
+  const plDisplay = tb.displayRows.filter((r) => !isBs(r));
+  const secSum = Object.fromEntries(PL_SECTIONS.map((s) => [s, 0]));
+  for (const r of plRows) secSum[sectionOf(r)] += dispClosing(r);
+  const grossProfit = secSum.sales - secSum.cogs;
+  const operatingProfit = grossProfit - secSum.sga;
+  const ordinaryProfit = operatingProfit + secSum['nonop-rev'] - secSum['nonop-exp'];
+  const pretaxProfit = ordinaryProfit + secSum['special-gain'] - secSum['special-loss'];
+  const netProfit = pretaxProfit - secSum.tax;
+  const SUBTOTALS = [
+    { after: 'cogs', label: '売上総利益', value: grossProfit, needs: ['sales', 'cogs'] },
+    { after: 'sga', label: '営業利益', value: operatingProfit, needs: ['sales', 'cogs', 'sga'] },
+    { after: 'nonop-exp', label: '経常利益', value: ordinaryProfit, needs: ['sales', 'cogs', 'sga', 'nonop-rev', 'nonop-exp'] },
+    { after: 'special-loss', label: '税引前当期純利益', value: pretaxProfit, needs: ['sales', 'cogs', 'sga', 'nonop-rev', 'nonop-exp', 'special-gain', 'special-loss'] },
+    { after: 'tax', label: '当期純利益', value: netProfit, needs: PL_SECTIONS },
+  ];
+  const plBody = $('tb-body-pl');
+  plBody.innerHTML = '';
+  const present = new Set(plDisplay.map(sectionOf));
+  let plDetailCount = 0;
+  for (const s of PL_SECTIONS) {
+    const rowsIn = plDisplay.filter((r) => sectionOf(r) === s);
+    if (rowsIn.length) {
+      plBody.appendChild(makeBand(PL_SECTION_LABELS[s]));
+      for (const r of rowsIn) plBody.appendChild(makeRow(r, !r.isTotal && plDetailCount++ % 2 === 1));
+    }
+    const sub = SUBTOTALS.find((x) => x.after === s);
+    if (sub && sub.needs.some((k) => present.has(k))) {
+      const tr = document.createElement('tr');
+      tr.className = 'tb-subtotal-row';
+      tr.innerHTML = `<td></td><td class="num"></td><td class="num"></td><td class="num"></td><td class="num">${bal(sub.value)}</td>`;
+      tr.children[0].textContent = sub.label;
+      plBody.appendChild(tr);
+    }
+  }
+  writeFoot($('tb-foot-pl'), plRows);
   $('tb-empty').hidden = tb.rows.length > 0;
   $('tb-pl').hidden = tb.rows.length === 0;
   if (tb.rows.length) {
@@ -1176,6 +1256,25 @@ function taxOptions(selectedId) {
 }
 
 const CATEGORY_LABELS = { asset: '資産', liability: '負債', equity: '純資産', revenue: '収益', expense: '費用' };
+
+// P/L sections (v29): the standard income-statement structure. Only
+// revenue/expense accounts carry a section; the trial balance's PL
+// side is grouped by section and gains the staged-profit subtotals.
+const PL_SECTIONS = ['sales', 'cogs', 'sga', 'nonop-rev', 'nonop-exp', 'special-gain', 'special-loss', 'tax'];
+const PL_SECTION_LABELS = { sales: '売上高', cogs: '売上原価', sga: '販売費及び一般管理費', 'nonop-rev': '営業外収益', 'nonop-exp': '営業外費用', 'special-gain': '特別利益', 'special-loss': '特別損失', tax: '法人税等' };
+function plSectionOptions(selected) {
+  return ['<option value="">―</option>'].concat(
+    Object.entries(PL_SECTION_LABELS)
+      .map(([v, label]) => `<option value="${v}" ${v === selected ? 'selected' : ''}>${label}</option>`)).join('');
+}
+// Effective section of an account (or trial-balance row): the stored
+// plSection when valid; otherwise the legacy fallback by category, so
+// accounts added before v29 still land in a section and are never
+// dropped from the staged-profit subtotals.
+function effPlSection(a) {
+  if (a && PL_SECTIONS.includes(a.plSection)) return a.plSection;
+  return (a && a.category === 'revenue') ? 'sales' : 'sga';
+}
 function categoryOptions(selected) {
   return Object.entries(CATEGORY_LABELS)
     .map(([v, label]) => `<option value="${v}" ${v === selected ? 'selected' : ''}>${label}</option>`).join('');
@@ -1224,9 +1323,12 @@ function renderMasters() {
       <td><input data-f="obcCode" value=""></td>
       <td><select data-f="defaultTaxId">${taxOptions(a.defaultTaxId)}</select></td>
       <td><select data-f="category">${categoryOptions(a.category || 'asset')}</select></td>
+      <td><select data-f="plSection">${plSectionOptions(a.plSection || '')}</select></td>
       <td><select data-f="kind">${kindOptions(a.kind)}</select></td>
       <td><select data-f="totalParentId">${parentOptions(c, a)}</select></td>
       <td class="row-btns"><button data-act="del">削除</button></td>`;
+    // The P/L section applies only to revenue/expense accounts.
+    if (!['revenue', 'expense'].includes(a.category)) tr.querySelector('[data-f="plSection"]').disabled = true;
     tr.querySelector('[data-f="name"]').value = a.name;
     tr.querySelector('[data-f="epsonCode"]').value = a.epsonCode || '';
     tr.querySelector('[data-f="jdlCode"]').value = a.jdlCode || '';
@@ -1239,7 +1341,7 @@ function renderMasters() {
           writeMasterField(c, 'account', a, 'totalParentId', '');
         }
         saveState(); renderEntryMasters();
-        if (el.dataset.f === 'kind' || el.dataset.f === 'totalParentId') renderMasters();
+        if (el.dataset.f === 'kind' || el.dataset.f === 'totalParentId' || el.dataset.f === 'category') renderMasters();
       });
     });
     tr.querySelector('[data-act="del"]').addEventListener('click', () => {
@@ -1300,6 +1402,7 @@ $('acc-add').addEventListener('click', () => {
     id: uid(), name, epsonCode: '', jdlCode: '', pcaCode: '', obcCode: '', defaultTaxId: 'tax-excluded',
     category: $('acc-new-category').value, kind,
     totalParentId: kind === 'total' ? '' : $('acc-new-parent').value,
+    plSection: $('acc-new-plsection') ? $('acc-new-plsection').value : '',
   });
   $('acc-new-name').value = '';
   saveState(); renderMasters(); renderEntryMasters();

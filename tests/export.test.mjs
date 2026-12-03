@@ -659,23 +659,29 @@ test('defaults: codes start blank; name-form tax values stay seeded (2026-11-13 
   const src = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
   const taxBlock = src.slice(src.indexOf('function defaultTaxes'), src.indexOf('function defaultAccounts'));
   const accBlock = src.slice(src.indexOf('function defaultAccounts'), src.indexOf('function newCompany'));
-  // Accounts: 62 detail rows + 10 seeded total rows (v20), each
-  // [id, name, defaultTaxId, category, kind, totalParentId] — names are
-  // seeded; only code/number fields stay blank. The original 28 keep
+  // Accounts: 73 detail rows + 16 seeded total rows (PL totals are
+  // per income-statement section since v29), each
+  // [id, name, defaultTaxId, category, kind, totalParentId] with an
+  // optional 7th element plSection on P/L rows — names are seeded;
+  // only code/number fields stay blank. The original 28 keep
   // their positional ids (transfer-file compat); the five accounts
   // dropped on 2026-11-13 stay dropped.
   assert.ok(accBlock.includes("['acc1', '現金', X, 'asset', 'normal', 'tot-current-assets']"), 'acc1 stays 現金 (asset, member of 流動資産合計)');
   assert.ok(accBlock.includes("['acc28', '諸口', X, 'asset', 'normal', '']"), 'acc28 stays 諸口 (asset, no total parent)');
   const rowLines = accBlock.split('\n').filter((l) => /\['(acc|tot)/.test(l));
-  assert.strictEqual(rowLines.length, 72, 'seeded account count = 62 detail + 10 total');
-  assert.ok(rowLines.every((l) => /^\s*\['[a-z0-9-]+', '[^']+', [XSP], '(asset|liability|equity|revenue|expense)', '(normal|total)', '[a-z0-9-]*'\],$/.test(l)),
-    'every account row is [id, name, defaultTaxId, category, kind, totalParentId] with no code elements');
-  assert.strictEqual(rowLines.filter((l) => l.includes("'total'")).length, 10, '10 seeded total accounts');
-  for (const n of ['流動資産合計', '有形固定資産合計', '無形固定資産合計', '投資その他の資産合計', '繰延資産合計', '流動負債合計', '固定負債合計', '純資産合計', '収益合計', '費用合計']) {
+  assert.strictEqual(rowLines.length, 89, 'seeded account count = 73 detail + 16 total');
+  assert.ok(rowLines.every((l) => /^\s*\['[a-z0-9-]+', '[^']+', (X|S|P|SE|PE), '(asset|liability|equity|revenue|expense)', '(normal|total)', '[a-z0-9-]*'(, '[a-z-]*')?\],$/.test(l)),
+    'every account row is [id, name, defaultTaxId, category, kind, totalParentId, plSection?] with no code elements');
+  assert.strictEqual(rowLines.filter((l) => l.includes("'total'")).length, 16, '16 seeded total accounts');
+  for (const n of ['流動資産合計', '有形固定資産合計', '無形固定資産合計', '投資その他の資産合計', '繰延資産合計', '流動負債合計', '固定負債合計', '純資産合計', '売上高合計', '売上原価合計', '販売費及び一般管理費合計', '営業外収益合計', '営業外費用合計', '特別利益合計', '特別損失合計', '法人税等合計']) {
     assert.ok(accBlock.includes(`', '${n}',`), `total account seeded: ${n}`);
   }
-  assert.ok(accBlock.includes("['acc5', '売上高', S, 'revenue', 'normal', 'tot-revenue']"), '売上高 category = revenue, member of 収益合計');
-  assert.ok(accBlock.includes("['acc7', '消耗品費', P, 'expense', 'normal', 'tot-expenses']"), '消耗品費 category = expense, member of 費用合計');
+  assert.ok(accBlock.includes("['acc5', '売上高', S, 'revenue', 'normal', 'tot-sales', 'sales']"), '売上高 category = revenue, section = sales');
+  assert.ok(accBlock.includes("['acc7', '消耗品費', P, 'expense', 'normal', 'tot-sga', 'sga']"), '消耗品費 category = expense, section = sga');
+  assert.ok(accBlock.includes("['acc-interest-received', '受取利息', SE, 'revenue', 'normal', 'tot-nonop-rev', 'nonop-rev']"), '受取利息 seeded as non-operating revenue (tax-sales-exempt)');
+  assert.ok(accBlock.includes("['acc-interest-paid', '支払利息', PE, 'expense', 'normal', 'tot-nonop-exp', 'nonop-exp']"), '支払利息 seeded as non-operating expense (tax-purchase-exempt)');
+  assert.ok(accBlock.includes("['acc-closing-inventory', '期末商品棚卸高', X, 'expense', 'normal', 'tot-cogs', 'cogs']"), '期末商品棚卸高 seeded in cogs');
+  assert.ok(accBlock.includes("['acc-corporate-taxes', '法人税、住民税及び事業税', X, 'expense', 'normal', 'tot-tax', 'tax']"), '法人税、住民税及び事業税 seeded in tax section');
   for (const n of ['当座預金', '受取手形', '商品', '前払費用', '貸倒引当金', '建物', '土地', '減価償却累計額', 'ソフトウェア', '投資有価証券', '長期貸付金', '敷金', '創立費', '支払手形', '未払費用', '前受金', '未払法人税等', '未払消費税等', '退職給付引当金', '資本準備金', '利益準備金']) {
     assert.ok(accBlock.includes(`', '${n}',`), `BS account seeded: ${n}`);
   }

@@ -212,6 +212,9 @@ footer { margin-top: 12px; }
 .tb-paper .tb-band td { background: #c9d6ea; font-weight: 700; letter-spacing: .25em; border-color: #7d94b5; }
 .tb-paper .tb-row-alt td { background: #f4f7fb; }
 .tb-paper .tb-total-row td { background: #dfe8f5; border-top: 2px solid #2f4b7c; border-bottom: 2px solid #2f4b7c; }
+/* v29: staged-profit subtotal rows on the PL side — bold on a warm
+   tint with a heavy top rule, distinct from total-account rows. */
+.tb-paper .tb-subtotal-row td { font-weight: 700; background: #e9e2cf; border-top: 2px solid #2b2b2b; }
 .tb-paper .tb-table tfoot td { background: #c9d6ea; }
 
 /* v21: trial-balance fit-to-width display, sticky master name column */
