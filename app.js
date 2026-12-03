@@ -7,8 +7,8 @@ import {
   buildTransferData, shorokuBalance, shorokuSuggestion,
   tokenizeSearch, matchesSearch, journalFlags, verifyGenerated, trialBalance,
   invoiceDeductionRate,
-} from './exporters.js?v=27';
-import { encodeSJIS } from './sjis.js?v=27';
+} from './exporters.js?v=28';
+import { encodeSJIS } from './sjis.js?v=28';
 
 const STORAGE_KEY = 'journalToolStateV1';
 const FORMAT_LABELS = { transfer: '転送', freee: 'freee', epson: 'エプソン', jdl: 'JDL', yayoi: '弥生', mf: 'MF', pca: 'PCA', obc: '勘定奉行' };
@@ -761,10 +761,19 @@ function renderTrial() {
   const entries = c.journals.filter((j) => j.date >= from && j.date <= to);
   const tb = trialBalance(entries, effAccounts(c), c.openingBalances || {});
   const num = (n) => (n ? Number(n).toLocaleString() : '');
-  // Balances are single amounts, not split by side: a credit balance
-  // is shown as a negative with the △ mark.
   const bal = (n) => (n ? (n < 0 ? `△${Math.abs(n).toLocaleString()}` : n.toLocaleString()) : '');
-  const cells = (r) => `<td></td><td class="num">${bal(r.openingBalance)}</td><td class="num">${num(r.debit)}</td><td class="num">${num(r.credit)}</td><td class="num">${bal(r.closingBalance)}</td>`;
+  // Balances are single amounts, not split by side. The opening
+  // balance keeps the plain signed display (debit positive, credit
+  // negative with △). The closing balance is signed against the
+  // side the account belongs to (v28): asset/expense accounts
+  // belong to the debit side and liability/equity/revenue accounts
+  // to the credit side, so a balance standing on its own side reads
+  // as a positive amount, and △ appears only when a balance has
+  // flipped to the opposite side (a revenue account carrying a
+  // debit balance, retained earnings in deficit, and the like).
+  const CREDIT_SIDE = ['liability', 'equity', 'revenue'];
+  const closingBal = (r) => bal(CREDIT_SIDE.includes(r.category) ? -r.closingBalance : r.closingBalance);
+  const cells = (r) => `<td></td><td class="num">${bal(r.openingBalance)}</td><td class="num">${num(r.debit)}</td><td class="num">${num(r.credit)}</td><td class="num">${closingBal(r)}</td>`;
   // A4 landscape sheet: balance sheet on the left half, profit &
   // loss on the right half.
   const renderSide = (tbody, foot, rows, normals) => {

@@ -562,7 +562,7 @@ with sync_playwright() as p:
     ctx2.close()
 
     # --- P. v16: search tokens, review flags, marker, verification note ---
-    check("P0 version label shows v27", "v27" in pg.locator("header").inner_text())
+    check("P0 version label shows v28", "v28" in pg.locator("header").inner_text())
 
     pg.click("button[data-tab='entry']")
     pg.wait_for_timeout(200)
@@ -665,12 +665,23 @@ with sync_playwright() as p:
             out[cells[0]] = [c.replace(",", "") for c in cells[1:]]
         return out
 
+    # Columns per row: 期首残高, 借方合計, 貸方合計, 期末残高. The
+    # closing balance is signed against the side the account belongs
+    # to (v28): a credit-balance revenue account reads positive, and
+    # △ appears only on a flipped balance (売上値引, a revenue
+    # account carrying a debit balance). Period totals stay positive.
     tb = tb_rows()
-    check("Q1 trial balance rows aggregate per account",
+    check("Q1 trial balance rows aggregate per account (closing signed by the account's own side)",
           tb.get("現金") == ["", "10000", "3500", "6500"]
-          and tb.get("売上高") == ["", "", "10000", "△10000"]
+          and tb.get("売上高") == ["", "", "10000", "10000"]
           and tb.get("消耗品費") == ["", "3000", "", "3000"]
-          and tb.get("売上値引") == ["", "500", "", "500"], str(tb))
+          and tb.get("売上値引") == ["", "500", "", "△500"], str(tb))
+    check("Q1b period debit/credit totals never carry a sign mark",
+          all("△" not in row[1] and "△" not in row[2] and "-" not in row[1] and "-" not in row[2]
+              for row in tb.values()), str(tb))
+    head_counts = [pg.locator(".tb-col .tb-table thead tr").nth(k).locator("th").count() for k in range(2)]
+    check("Q1c each side of the sheet keeps five columns",
+          head_counts == [5, 5], str(head_counts))
     foot_bs = [pg.locator("#tb-foot-bs td").nth(k).inner_text().replace(",", "") for k in range(5)]
     foot_pl = [pg.locator("#tb-foot-pl td").nth(k).inner_text().replace(",", "") for k in range(5)]
     check("Q2 trial balance totals per side (BS left, PL right)",
@@ -726,7 +737,7 @@ with sync_playwright() as p:
     tb3 = tb_rows()
     check("R1 seeded total rows sum their members in place",
           tb3.get("流動資産合計") == ["", "10000", "3500", "6500"]
-          and tb3.get("収益合計") == ["", "500", "10000", "△9500"]
+          and tb3.get("収益合計") == ["", "500", "10000", "9500"]
           and tb3.get("費用合計") == ["", "3000", "", "3000"], str(tb3))
     band_texts = [pg.locator("#tb-body-bs tr.tb-band td, #tb-body-pl tr.tb-band td").nth(i).inner_text()
                   for i in range(pg.locator("#tb-body-bs tr.tb-band td, #tb-body-pl tr.tb-band td").count())]
@@ -781,9 +792,9 @@ with sync_playwright() as p:
           pg.locator("#company-period").inner_text() == "2027-04-01 〜 2028-03-31",
           pg.locator("#company-period").inner_text())
     tb5 = tb_rows()
-    check("R3b closing balances became the next period's opening balances (profit into 繰越利益剰余金)",
+    check("R3b closing balances became the next period's opening balances (profit into 繰越利益剰余金; opening keeps the plain signed display, closing follows the account's own side)",
           tb5.get("現金") == ["8500", "", "", "8500"]
-          and tb5.get("繰越利益剰余金") == ["△6500", "", "", "△6500"], str(tb5))
+          and tb5.get("繰越利益剰余金") == ["△6500", "", "", "6500"], str(tb5))
 
     c2026 = pg.evaluate("""() => {
       const s = JSON.parse(localStorage.getItem('journalToolStateV1'));
