@@ -562,7 +562,7 @@ with sync_playwright() as p:
     ctx2.close()
 
     # --- P. v16: search tokens, review flags, marker, verification note ---
-    check("P0 version label shows Ver 0.29.0", "Ver 0.29.0" in pg.locator("header").inner_text())
+    check("P0 version label shows Ver 0.29.1", "Ver 0.29.1" in pg.locator("header").inner_text())
 
     pg.click("button[data-tab='entry']")
     pg.wait_for_timeout(200)
@@ -885,6 +885,50 @@ with sync_playwright() as p:
           and tbE.get("営業利益") == ["", "", "", "△5000"]
           and tbE.get("当期純利益") == ["", "", "", "△5000"]
           and "営業損失" not in pl_text and "当期純損失" not in pl_text, str(tbE))
+
+    # ---- U. Total-account export guard: a journal referencing a total
+    # account (only possible via imported data) is excluded from every
+    # export format, with a warning. ----
+    up = b.new_page()
+    up.on("dialog", on_dialog)
+    up.goto(BASE)
+    up.wait_for_timeout(400)
+    up.evaluate("""() => {
+      localStorage.setItem('journalToolStateV1', JSON.stringify({
+        version: 2, currentCompanyId: 'cf',
+        companies: [{ id: 'cf', name: '会社F', periodStart: '2026-04-01', periodEnd: '2027-03-31',
+          accountOverrides: {}, accountAdditions: [], accountDeleted: [],
+          taxOverrides: {}, taxAdditions: [], taxDeleted: [],
+          journals: [
+            { id: 'u1', date: '2026-04-05', voucherNo: 1, debitAccountId: 'acc1', debitTaxId: 'tax-excluded', creditAccountId: 'acc5', creditTaxId: 'tax-sales10', amount: 10000, summary: '通常仕訳', exported: {} },
+            { id: 'u2', date: '2026-04-06', voucherNo: 2, debitAccountId: 'tot-sales', debitTaxId: 'tax-excluded', creditAccountId: 'acc1', creditTaxId: 'tax-excluded', amount: 7777, summary: '合計科目仕訳', exported: {} },
+          ], templates: [], lastDate: '2026-04-06', openingBalances: {} }],
+      }));
+    }""")
+    up.reload()
+    up.wait_for_timeout(400)
+    up.click("button[data-tab='export']")
+    up.wait_for_timeout(250)
+
+    def run_export_up(fmt):
+        dialogs.clear()
+        up.select_option("#x-format", value=fmt)
+        up.wait_for_timeout(150)
+        with up.expect_download() as dl:
+            up.click("#x-run")
+        raw = open(dl.value.path(), "rb").read()
+        text = raw.decode("utf-8", errors="replace") if fmt == "transfer" else raw.decode("cp932")
+        return text, "\n".join(dialogs)
+
+    for fmt in ["epson", "freee", "jdl", "yayoi", "mf", "pca", "obc", "transfer"]:
+        content, dlg = run_export_up(fmt)
+        check(f"U-{fmt} total-account journal is excluded from the export, with a warning",
+              "合計科目が使われている仕訳があります" in dlg
+              and "7777" not in content and "合計科目仕訳" not in content
+              and ("通常仕訳" in content or "10000" in content)
+              and "除外" in up.locator("#x-msg").inner_text(),
+              dlg[:80] + " // " + content[:80])
+    up.close()
 
     # ---- S. Smartphone width: the whole A4 sheet fits, scaled down ----
     sp = b.new_page(viewport={"width": 390, "height": 844})

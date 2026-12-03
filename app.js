@@ -4,11 +4,11 @@ import {
   toYayoiCSV, collectYayoiWarnings, toMfCSV, collectMfWarnings,
   toPcaCSV, collectPcaWarnings,
   toObcCSV, collectObcWarnings,
-  buildTransferData, shorokuBalance, shorokuSuggestion,
+  buildTransferData, shorokuBalance, shorokuSuggestion, usesTotalAccount,
   tokenizeSearch, matchesSearch, journalFlags, verifyGenerated, trialBalance,
   invoiceDeductionRate,
-} from './exporters.js?v=0.29.0';
-import { encodeSJIS } from './sjis.js?v=0.29.0';
+} from './exporters.js?v=0.29.1';
+import { encodeSJIS } from './sjis.js?v=0.29.1';
 
 const STORAGE_KEY = 'journalToolStateV1';
 const FORMAT_LABELS = { transfer: '転送', freee: 'freee', epson: 'エプソン', jdl: 'JDL', yayoi: '弥生', mf: 'MF', pca: 'PCA', obc: '勘定奉行' };
@@ -1173,8 +1173,20 @@ $('x-run').addEventListener('click', () => {
     if (!confirm('出力済みの仕訳が含まれています。再出力しますか？' + extra)) return;
   }
   const byA = accountsById(c), byT = taxesById(c);
-  const entries = targets.map((j) => resolveEntry(j, byA, byT));
+  // Total-account guard: a journal referencing a total account (only
+  // possible via imported data) is excluded from every export format.
+  const resolved = targets.map((j) => ({ j, e: resolveEntry(j, byA, byT) }));
+  const blocked = resolved.filter(({ e }) => usesTotalAccount(e));
+  const kept = resolved.filter(({ e }) => !usesTotalAccount(e));
+  const entries = kept.map(({ e }) => e);
+  const outTargets = kept.map(({ j }) => j);
+  if (blocked.length && !entries.length) {
+    msg.textContent = '合計科目が使われている仕訳のみのため、出力できる仕訳がありません';
+    msg.className = 'msg';
+    return;
+  }
   const warnings = collectWarnings(format, entries);
+  if (blocked.length) warnings.unshift(`合計科目が使われている仕訳があります。出力から除外しました（${blocked.length} 件）`);
   if (warnings.length) {
     if (!confirm('警告があります:\n\n' + warnings.slice(0, 15).join('\n') + (warnings.length > 15 ? `\n…ほか ${warnings.length - 15} 件` : '') + '\n\n出力を続けますか？')) return;
   }
@@ -1186,7 +1198,7 @@ $('x-run').addEventListener('click', () => {
   const stamp = new Date().toISOString().slice(0, 10);
   const base = `${(c.name || 'journal').replace(/[\\/:*?"<>|]/g, '_')}_${format}_${stamp}`;
   if (format === 'transfer') {
-    const data = buildTransferData(c, targets, new Date().toISOString());
+    const data = buildTransferData(c, outTargets, new Date().toISOString());
     download(base + '.json', new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
   } else {
     let text;
@@ -1206,9 +1218,10 @@ $('x-run').addEventListener('click', () => {
     download(base + '.csv', new Blob([encodeSJIS(text)], { type: 'text/csv' }));
   }
   const now = new Date().toISOString();
-  for (const j of targets) { j.exports = j.exports || {}; j.exports[format] = now; }
+  for (const j of outTargets) { j.exports = j.exports || {}; j.exports[format] = now; }
   saveState();
-  msg.textContent = `${FORMAT_LABELS[format]}形式で ${targets.length} 件を出力し、出力済みとして記録しました`;
+  msg.textContent = `${FORMAT_LABELS[format]}形式で ${outTargets.length} 件を出力し、出力済みとして記録しました`
+    + (blocked.length ? `（合計科目の仕訳 ${blocked.length} 件は除外）` : '');
   msg.className = 'msg ok';
   updateExportCount(); renderList();
 });

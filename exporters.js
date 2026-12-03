@@ -75,6 +75,15 @@ export function resolveEntry(journal, accountsById, taxesById) {
   };
 }
 
+// Total accounts are aggregation-only: a journal that references one
+// (possible only through imported data, never through the entry form)
+// must never reach an export file. The export flow filters such
+// entries out and warns.
+export function usesTotalAccount(e) {
+  return !!((e.debitAccount && e.debitAccount.kind === 'total')
+    || (e.creditAccount && e.creditAccount.kind === 'total'));
+}
+
 // The transitional rate applying to one side of a resolved entry, or
 // null when the side is not a non-invoice purchase.
 export function sideInvoiceRate(e, side) {

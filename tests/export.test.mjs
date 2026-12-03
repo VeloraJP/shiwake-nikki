@@ -11,7 +11,7 @@ import {
   toObcCSV, OBC_COLUMN_COUNT, collectObcWarnings, obcTaxRate,
   shorokuBalance, shorokuSuggestion,
   parseCsv, tokenizeSearch, matchesSearch, journalFlags, verifyGenerated, trialBalance,
-  invoiceDeductionRate,
+  invoiceDeductionRate, usesTotalAccount,
 } from '../exporters.js';
 import { encodeSJIS } from '../sjis.js';
 
@@ -36,6 +36,7 @@ const taxes = {
   purchase10: { id: 'purchase10', name: '課税仕入10%（込）', freeeName: '課税仕入10%', epsonKazei: '', epsonTax: '', jdlKaku: '11', jdlTax: '8', yayoiName: '課対仕入込10%', mfName: '課税仕入 10%', pcaCode: 'Q5', pcaName: '仕入10%', obcCode: '0010' },
   sales8: { id: 'sales8', name: '課税売上8%軽減（込）', freeeName: '課税売上8%（軽）', epsonKazei: '02', epsonTax: 'K8', jdlKaku: '32', jdlTax: '6', yayoiName: '課税売上込軽減8%', mfName: '課税売上 (軽)8%', pcaCode: 'B6', pcaName: '売上8%軽', obcCode: '0060' },
 };
+accounts.salesTotal = { id: 'salesTotal', name: '売上高合計', kind: 'total', epsonCode: '', jdlCode: '', pcaCode: '', obcCode: '' };
 const accountsById = Object.fromEntries(Object.values(accounts).map((a) => [a.id, a]));
 const taxesById = Object.fromEntries(Object.values(taxes).map((t) => [t.id, t]));
 const resolve = (j) => resolveEntry(j, accountsById, taxesById);
@@ -646,6 +647,18 @@ test('obc: warnings for blank account / tax codes', () => {
   assert.strictEqual(w.length, 2, 'blank account code + blank tax code');
   assert.ok(w.every((x) => x.includes('未設定')));
   assert.strictEqual(collectObcWarnings([epsonJ1]).length, 0);
+});
+
+// ---------- Total-account export guard ----------
+test('guard: journals referencing a total account are flagged for exclusion from every export', () => {
+  const normal = resolve({ id: 'g1', date: '2026-04-01', voucherNo: 1, debitAccountId: 'cash', debitTaxId: 'excluded', creditAccountId: 'sales', creditTaxId: 'sales10', amount: 100, summary: '通常' });
+  const debitTotal = resolve({ id: 'g2', date: '2026-04-01', voucherNo: 2, debitAccountId: 'salesTotal', debitTaxId: 'excluded', creditAccountId: 'cash', creditTaxId: 'excluded', amount: 200, summary: '借方が合計科目' });
+  const creditTotal = resolve({ id: 'g3', date: '2026-04-01', voucherNo: 3, debitAccountId: 'cash', debitTaxId: 'excluded', creditAccountId: 'salesTotal', creditTaxId: 'excluded', amount: 300, summary: '貸方が合計科目' });
+  assert.strictEqual(usesTotalAccount(normal), false);
+  assert.strictEqual(usesTotalAccount(debitTotal), true);
+  assert.strictEqual(usesTotalAccount(creditTotal), true);
+  assert.strictEqual(usesTotalAccount({ debitAccount: { kind: 'normal' }, creditAccount: {} }), false);
+  assert.strictEqual(usesTotalAccount({ debitAccount: null, creditAccount: null }), false);
 });
 
 // ---------- i. Shipped defaults audit (app.js seed data) ----------
