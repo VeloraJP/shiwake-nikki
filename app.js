@@ -7,8 +7,8 @@ import {
   buildTransferData, shorokuBalance, shorokuSuggestion, usesTotalAccount,
   tokenizeSearch, matchesSearch, journalFlags, verifyGenerated, trialBalance,
   invoiceDeductionRate,
-} from './exporters.js?v=0.29.1';
-import { encodeSJIS } from './sjis.js?v=0.29.1';
+} from './exporters.js?v=0.29.2';
+import { encodeSJIS } from './sjis.js?v=0.29.2';
 
 const STORAGE_KEY = 'journalToolStateV1';
 const FORMAT_LABELS = { transfer: '転送', freee: 'freee', epson: 'エプソン', jdl: 'JDL', yayoi: '弥生', mf: 'MF', pca: 'PCA', obc: '勘定奉行' };
@@ -788,6 +788,10 @@ function renderTrial() {
   const tb = trialBalance(entries, effAccounts(c), c.openingBalances || {});
   const num = (n) => (n ? Number(n).toLocaleString() : '');
   const bal = (n) => (n ? (n < 0 ? `△${Math.abs(n).toLocaleString()}` : n.toLocaleString()) : '');
+  // Closing-balance cells show an explicit 0 (0.29.2): an account
+  // whose closing balance is exactly zero reads "0", not a blank.
+  // The opening-balance and period-total columns keep blank zeros.
+  const balZ = (n) => (n ? bal(n) : '0');
   // Balances are single amounts, not split by side. The opening
   // balance keeps the plain signed display (debit positive, credit
   // negative with △). The closing balance is signed against the
@@ -798,7 +802,7 @@ function renderTrial() {
   // flipped to the opposite side (a revenue account carrying a
   // debit balance, retained earnings in deficit, and the like).
   const CREDIT_SIDE = ['liability', 'equity', 'revenue'];
-  const closingBal = (r) => bal(CREDIT_SIDE.includes(r.category) ? -r.closingBalance : r.closingBalance);
+  const closingBal = (r) => balZ(CREDIT_SIDE.includes(r.category) ? -r.closingBalance : r.closingBalance);
   const cells = (r) => `<td></td><td class="num">${bal(r.openingBalance)}</td><td class="num">${num(r.debit)}</td><td class="num">${num(r.credit)}</td><td class="num">${closingBal(r)}</td>`;
   // A4 landscape sheet: balance sheet on the left half, profit &
   // loss on the right half.
@@ -819,10 +823,16 @@ function renderTrial() {
     tr.children[0].textContent = r.name;
     return tr;
   };
+  // Totals row (0.29.2): the opening cell and the period debit /
+  // credit cells are plain column sums (the two halves' period
+  // totals together prove the books balance), but the closing cell
+  // shows the period's net profit (tb.profit) on both halves. The
+  // old signed closing sum read as △profit on the PL half — the
+  // mirror image of the 当期純利益 subtotal right above it.
   const writeFoot = (foot, normals) => {
     const sum = (f) => normals.reduce((t, r) => t + r[f], 0);
     foot.innerHTML = normals.length
-      ? `<tr><td>合計</td><td class="num">${bal(sum('openingBalance'))}</td><td class="num">${num(sum('debit'))}</td><td class="num">${num(sum('credit'))}</td><td class="num">${bal(sum('closingBalance'))}</td></tr>`
+      ? `<tr><td>合計</td><td class="num">${bal(sum('openingBalance'))}</td><td class="num">${num(sum('debit'))}</td><td class="num">${num(sum('credit'))}</td><td class="num">${bal(tb.profit)}</td></tr>`
       : '';
   };
   const renderSide = (tbody, foot, rows, normals) => {
@@ -840,8 +850,16 @@ function renderTrial() {
     writeFoot(foot, normals);
   };
   const isBs = (r) => ['asset', 'liability', 'equity'].includes(r.category);
+  // 諸口 (identified by name, as elsewhere in the app) whose closing
+  // balance is zero is left off the sheet (0.29.2): a suspense
+  // account that has offset within the period has no balance to
+  // report. It is dropped from the totals row as well, so the
+  // displayed rows and the totals stay consistent. A 諸口 row with
+  // a remaining balance is shown as before.
+  const hidesRow = (r) => r.name === '諸口' && !r.isTotal && r.closingBalance === 0;
   renderSide($('tb-body-bs'), $('tb-foot-bs'),
-    tb.displayRows.filter(isBs), tb.rows.filter(isBs));
+    tb.displayRows.filter((r) => isBs(r) && !hidesRow(r)),
+    tb.rows.filter((r) => isBs(r) && !hidesRow(r)));
 
   // PL side (v29): the standard income-statement structure. Rows are
   // grouped by P/L section in statement order, and the staged-profit
@@ -883,7 +901,7 @@ function renderTrial() {
     if (sub && sub.needs.some((k) => present.has(k))) {
       const tr = document.createElement('tr');
       tr.className = 'tb-subtotal-row';
-      tr.innerHTML = `<td></td><td class="num"></td><td class="num"></td><td class="num"></td><td class="num">${bal(sub.value)}</td>`;
+      tr.innerHTML = `<td></td><td class="num"></td><td class="num"></td><td class="num"></td><td class="num">${balZ(sub.value)}</td>`;
       tr.children[0].textContent = sub.label;
       plBody.appendChild(tr);
     }

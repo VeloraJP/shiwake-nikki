@@ -562,7 +562,7 @@ with sync_playwright() as p:
     ctx2.close()
 
     # --- P. v16: search tokens, review flags, marker, verification note ---
-    check("P0 version label shows Ver 0.29.1", "Ver 0.29.1" in pg.locator("header").inner_text())
+    check("P0 version label shows Ver 0.29.2", "Ver 0.29.2" in pg.locator("header").inner_text())
 
     pg.click("button[data-tab='entry']")
     pg.wait_for_timeout(200)
@@ -684,9 +684,9 @@ with sync_playwright() as p:
           head_counts == [5, 5], str(head_counts))
     foot_bs = [pg.locator("#tb-foot-bs td").nth(k).inner_text().replace(",", "") for k in range(5)]
     foot_pl = [pg.locator("#tb-foot-pl td").nth(k).inner_text().replace(",", "") for k in range(5)]
-    check("Q2 trial balance totals per side (BS left, PL right)",
+    check("Q2 totals row: period columns are plain sums, and the closing cell shows the net profit on both halves (0.29.2)",
           foot_bs == ["合計", "", "10000", "3500", "6500"]
-          and foot_pl == ["合計", "", "3500", "10000", "△6500"],
+          and foot_pl == ["合計", "", "3500", "10000", "6500"],
           str(foot_bs) + " / " + str(foot_pl))
     check("Q3 simple P/L: revenue 9,500 / expense 3,000 / profit 6,500",
           pg.locator("#tb-revenue").inner_text().replace(",", "") == "9500"
@@ -885,6 +885,49 @@ with sync_playwright() as p:
           and tbE.get("営業利益") == ["", "", "", "△5000"]
           and tbE.get("当期純利益") == ["", "", "", "△5000"]
           and "営業損失" not in pl_text and "当期純損失" not in pl_text, str(tbE))
+    footE_bs = [pg.locator("#tb-foot-bs td").nth(k).inner_text().replace(",", "") for k in range(5)]
+    footE_pl = [pg.locator("#tb-foot-pl td").nth(k).inner_text().replace(",", "") for k in range(5)]
+    check("T5b loss case: both totals rows show the net loss in the closing cell (0.29.2)",
+          footE_bs == ["合計", "", "10000", "15000", "△5000"]
+          and footE_pl == ["合計", "", "15000", "10000", "△5000"],
+          str(footE_bs) + " / " + str(footE_pl))
+
+    # ---- V. 0.29.2: zero closing balances read "0", and a zeroed
+    # 諸口 row is left off the sheet ----
+    new_company("会社G")
+    add_entry("現金", "売上高", "10000", "2026-04-05", "売上")
+    add_entry("仕入高", "現金", "10000", "2026-04-06", "仕入")
+    add_entry("現金", "短期借入金", "5000", "2026-04-07", "借入")
+    add_entry("短期借入金", "現金", "5000", "2026-04-08", "返済")
+    pg.click("button[data-tab='trial']")
+    pg.wait_for_timeout(250)
+    tbG = tb_rows()
+    check("V1 zero closing balances are shown as 0 (detail, total and subtotal rows), opening stays blank",
+          tbG.get("短期借入金") == ["", "5000", "5000", "0"]
+          and tbG.get("流動負債合計") == ["", "5000", "5000", "0"]
+          and tbG.get("現金") == ["", "15000", "15000", "0"]
+          and tbG.get("売上総利益") == ["", "", "", "0"]
+          and tbG.get("当期純利益") == ["", "", "", "0"], str(tbG))
+
+    new_company("会社H")
+    add_entry("諸口", "現金", "3000", "2026-04-05", "諸口テスト借方")
+    add_entry("給料手当", "諸口", "3000", "2026-04-06", "諸口テスト貸方")
+    pg.click("button[data-tab='trial']")
+    pg.wait_for_timeout(250)
+    tbH = tb_rows()
+    footH_bs = [pg.locator("#tb-foot-bs td").nth(k).inner_text().replace(",", "") for k in range(5)]
+    check("V2 a 諸口 row offset to zero is not shown, and the totals row excludes it",
+          "諸口" not in tbH
+          and tbH.get("現金") == ["", "", "3000", "△3000"]
+          and footH_bs == ["合計", "", "", "3000", "△3000"], str(tbH) + " / " + str(footH_bs))
+    pg.click("button[data-tab='entry']")
+    pg.wait_for_timeout(200)
+    add_entry("諸口", "現金", "2000", "2026-04-07", "諸口テスト残高")
+    pg.click("button[data-tab='trial']")
+    pg.wait_for_timeout(250)
+    tbH2 = tb_rows()
+    check("V3 a 諸口 row with a remaining balance is shown",
+          tbH2.get("諸口") == ["", "5000", "3000", "2000"], str(tbH2))
 
     # ---- U. Total-account export guard: a journal referencing a total
     # account (only possible via imported data) is excluded from every
