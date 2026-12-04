@@ -7,8 +7,8 @@ import {
   buildTransferData, shorokuBalance, shorokuSuggestion, usesTotalAccount,
   tokenizeSearch, matchesSearch, journalFlags, verifyGenerated, trialBalance,
   invoiceDeductionRate,
-} from './exporters.js?v=0.29.2';
-import { encodeSJIS } from './sjis.js?v=0.29.2';
+} from './exporters.js?v=0.29.3';
+import { encodeSJIS } from './sjis.js?v=0.29.3';
 
 const STORAGE_KEY = 'journalToolStateV1';
 const FORMAT_LABELS = { transfer: '転送', freee: 'freee', epson: 'エプソン', jdl: 'JDL', yayoi: '弥生', mf: 'MF', pca: 'PCA', obc: '勘定奉行' };
@@ -829,10 +829,12 @@ function renderTrial() {
   // shows the period's net profit (tb.profit) on both halves. The
   // old signed closing sum read as △profit on the PL half — the
   // mirror image of the 当期純利益 subtotal right above it.
+  // A zero net profit reads "0" here too (0.29.3), matching the
+  // closing-balance cells and the 当期純利益 subtotal row.
   const writeFoot = (foot, normals) => {
     const sum = (f) => normals.reduce((t, r) => t + r[f], 0);
     foot.innerHTML = normals.length
-      ? `<tr><td>合計</td><td class="num">${bal(sum('openingBalance'))}</td><td class="num">${num(sum('debit'))}</td><td class="num">${num(sum('credit'))}</td><td class="num">${bal(tb.profit)}</td></tr>`
+      ? `<tr><td>合計</td><td class="num">${bal(sum('openingBalance'))}</td><td class="num">${num(sum('debit'))}</td><td class="num">${num(sum('credit'))}</td><td class="num">${balZ(tb.profit)}</td></tr>`
       : '';
   };
   const renderSide = (tbody, foot, rows, normals) => {

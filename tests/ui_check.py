@@ -562,7 +562,7 @@ with sync_playwright() as p:
     ctx2.close()
 
     # --- P. v16: search tokens, review flags, marker, verification note ---
-    check("P0 version label shows Ver 0.29.2", "Ver 0.29.2" in pg.locator("header").inner_text())
+    check("P0 version label shows Ver 0.29.3", "Ver 0.29.3" in pg.locator("header").inner_text())
 
     pg.click("button[data-tab='entry']")
     pg.wait_for_timeout(200)
@@ -908,6 +908,12 @@ with sync_playwright() as p:
           and tbG.get("現金") == ["", "15000", "15000", "0"]
           and tbG.get("売上総利益") == ["", "", "", "0"]
           and tbG.get("当期純利益") == ["", "", "", "0"], str(tbG))
+    footG_bs = [pg.locator("#tb-foot-bs td").nth(k).inner_text().replace(",", "") for k in range(5)]
+    footG_pl = [pg.locator("#tb-foot-pl td").nth(k).inner_text().replace(",", "") for k in range(5)]
+    check("V4 zero net profit: both totals rows show 0 in the closing cell (0.29.3)",
+          footG_bs == ["合計", "", "20000", "20000", "0"]
+          and footG_pl == ["合計", "", "10000", "10000", "0"],
+          str(footG_bs) + " / " + str(footG_pl))
 
     new_company("会社H")
     add_entry("諸口", "現金", "3000", "2026-04-05", "諸口テスト借方")
